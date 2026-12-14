@@ -34,17 +34,20 @@ irodori-cpu は、日本語の音声合成モデル [Irodori-TTS](https://github
 
 1回のリクエストで作れる音声は60秒までです。長い文章は、skill の `read-aloud.py` が1文ずつ読んで1つのファイルにまとめます。前の音声の続きを話す機能とストリーミングには対応していません。
 
+> このリポジトリは [nyosegawa/irodori-cpu](https://github.com/nyosegawa/irodori-cpu) の fork です。`pinned` ブランチでは、使うリリースを 0.1.7 に決めています。新しいリリースは、内容を確認してから取り込みます。
+>
 > エージェントへ:このリポジトリを渡されて、読み上げや声づくりを頼まれたら、[skills/irodori-cpu/SKILL.md](skills/irodori-cpu/SKILL.md) を読んで、その手順に従ってください。
 
 ## インストール
 
-x86-64 の Linux(glibc 2.34 以降)で次のコマンドを実行すると、`~/.local/bin/irodori-cpu` に入ります。
+x86-64 の Linux(glibc 2.34 以降)で次のコマンドを実行すると、0.1.7 が `~/.local/bin/irodori-cpu` に入ります。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nyosegawa/irodori-cpu/main/install.sh | sh
+git clone --depth 1 https://github.com/shinshin86/irodori-cpu
+sh irodori-cpu/skills/irodori-cpu/scripts/setup-pinned.sh
 ```
 
-新しい版が出たら `irodori-cpu update` で更新します。リリースには署名が付いていて、`update` は署名を確かめてから入れ替えます。署名が合わなければ、何も変えずに止まります。install.sh も、ssh-keygen があれば同じ署名を確かめます。鍵の指紋は `SHA256:mfIC586dgdUuOLNQMfOnF/NOy8XO02q46goF0rZiaec` と `SHA256:PrBMLwe/C4OGxpxhO4sX1BF+S9xDHpIAVZ/Al79tFgI` です。0.1.3 以前を使っている場合は、一度 `update` すると、その次の更新から署名が確かめられるようになります。
+バイナリは本家のリリースから取得し、SHA-256 がスクリプトに書いてある値と同じときだけ入れます。この値は、本家のリリースの署名(鍵の指紋は `SHA256:mfIC586dgdUuOLNQMfOnF/NOy8XO02q46goF0rZiaec`)を確かめてから書いています。この fork では `irodori-cpu update` を使いません。版を上げるときは、スクリプトの版と SHA-256 を書き換えます。最新の版をそのまま使う場合は、本家の手順に従ってください。
 
 AVX-512 のない CPU でも動きますが、数倍遅くなります。ソースからビルドするには、CMake と C++17 のコンパイラを用意して `cmake -B build && cmake --build build -j` を実行します。
 
@@ -74,7 +77,7 @@ irodori-cpu say irodori-tts-v5 --voice none --voice-caption "落ち着いた低�
 Muse のエージェントに、このリポジトリの URL とやりたいことを伝えます。
 
 ```text
-https://github.com/nyosegawa/irodori-cpu で「今日はいい天気ですね。」と読み上げて。
+https://github.com/shinshin86/irodori-cpu で「今日はいい天気ですね。」と読み上げて。
 ```
 
 エージェントが irodori-cpu を入れて読み上げ、音声のファイルを渡します。作った音声と声は `/home/hatch/irodori/` に保存されるので、VM が入れ替わっても消えません。

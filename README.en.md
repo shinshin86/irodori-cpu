@@ -34,17 +34,20 @@ irodori-cpu runs v5-Small and v5-Small-MF of [Irodori-TTS](https://github.com/Ar
 
 One request makes up to 60 s of speech. The skill's `read-aloud.py` reads a long text a sentence at a time into one file. It does not continue preceding speech, and it does not stream.
 
+> This repository is a fork of [nyosegawa/irodori-cpu](https://github.com/nyosegawa/irodori-cpu). Its `pinned` branch stays on release 0.1.7; a newer release is taken in once it has been read.
+>
 > To an agent: given this repository and asked to read text aloud or make a voice, read [skills/irodori-cpu/SKILL.md](skills/irodori-cpu/SKILL.md) and follow it.
 
 ## Install
 
-On x86-64 Linux (glibc 2.34 or later), this installs it as `~/.local/bin/irodori-cpu`:
+On x86-64 Linux (glibc 2.34 or later), this installs 0.1.7 as `~/.local/bin/irodori-cpu`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nyosegawa/irodori-cpu/main/install.sh | sh
+git clone --depth 1 https://github.com/shinshin86/irodori-cpu
+sh irodori-cpu/skills/irodori-cpu/scripts/setup-pinned.sh
 ```
 
-When a new release is out, `irodori-cpu update` installs it. Releases are signed, and `update` checks the signature before it replaces anything; when it does not hold, it stops and changes nothing. install.sh checks the same signature when the system has ssh-keygen. The keys' fingerprints are `SHA256:mfIC586dgdUuOLNQMfOnF/NOy8XO02q46goF0rZiaec` and `SHA256:PrBMLwe/C4OGxpxhO4sX1BF+S9xDHpIAVZ/Al79tFgI`. From 0.1.3 or earlier, run `update` once; the updates after it check the signature.
+The binary comes from upstream's release and is installed only when its SHA-256 is the one the script carries, which was written there after checking the signature of upstream's release (the key's fingerprint is `SHA256:mfIC586dgdUuOLNQMfOnF/NOy8XO02q46goF0rZiaec`). This fork does not use `irodori-cpu update`: to move to another release, change the version and the SHA-256 in the script. To follow the latest release as it comes, use upstream's instructions.
 
 It runs on a CPU without AVX-512 too, several times slower. To build from source, run `cmake -B build && cmake --build build -j` with CMake and a C++17 compiler.
 
@@ -74,7 +77,7 @@ Where the CPU time is capped, as in a container, fewer `--threads` than logical 
 Give Muse's agent this repository's URL and what you want:
 
 ```text
-Speak 「今日はいい天気ですね。」 with https://github.com/nyosegawa/irodori-cpu.
+Speak 「今日はいい天気ですね。」 with https://github.com/shinshin86/irodori-cpu.
 ```
 
 The agent installs irodori-cpu, speaks the text and gives you the file. The speech and voices it makes are kept in `/home/hatch/irodori/`, so a replaced VM does not lose them.
