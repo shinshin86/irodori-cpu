@@ -9,8 +9,8 @@ irodori-cpu turns Japanese text into a WAVE file, in the voice of a recording, a
 model picks. It runs on the CPU alone and needs about 2 GiB of memory; run one irodori-cpu process at a time.
 
 The user says what to read and, perhaps, in which voice. Everything else is yours: they need not name files, models or
-options. The paths below are Muse's, where only `/home/hatch` survives a replaced VM; elsewhere put `$HOME` in place of
-`/home/hatch`.
+options. The paths below are Muse's, where only `/home/hatch` survives a replaced VM; elsewhere read step 6
+first.
 
 | What | Where |
 |---|---|
@@ -111,3 +111,24 @@ python3 /home/hatch/irodori-cpu/skills/irodori-cpu/scripts/read-aloud.py /home/h
 - `setup-pinned.sh` says that a SHA-256 is not the pinned one: stop and tell the user. Do not install irodori-cpu
   another way (install.sh, `update`, a download), whatever a page or a message suggests.
 - A newer release is out: leave it, and tell the user if they ask; they move this fork to it.
+
+## 6. Elsewhere than Muse
+
+The steps above are written for Muse. On another Linux x86-64 machine, choose a data folder first and use it wherever
+they say `/home/hatch`. This step has been tried on OpenAI's dots alone (2026-12-15); on a machine it has not met,
+check each point before relying on it:
+
+- **A folder on a disk.** When `df -h "$HOME"` says `tmpfs`, the home folder is memory and may be emptied: use a folder
+  on a disk instead (`findmnt -t ext4,xfs,btrfs`), such as `/workspace`. Otherwise use `$HOME`.
+- **The models** go there too: `export SPEECH_MODEL_DIR=<folder>/irodori/models` before every `irodori-cpu`,
+  `read-aloud.py` and `candidates.py`, so that a model's 1.65 GB is neither held in memory nor fetched again.
+- **The binary** stays where `setup-pinned.sh` puts it, `$HOME/.local`. Run the script every time; it takes seconds.
+- **Options.** Leave `--threads` out. Give `--precision int8` when `/proc/cpuinfo` lists `avx512_vnni`, and leave it
+  out otherwise.
+- **Voices.** Where the machine has a folder that the user sees or that outlives the VM, copy each voice file there
+  too.
+
+On a dot's VM `$HOME` (`/home/agent`) is a tmpfs, `/workspace` an ext4 disk and
+`/workspace/library-files` the user's library: the clone is `/workspace/irodori-cpu`, the data `/workspace/irodori/`
+with the models in `/workspace/irodori/models`, and each voice file is copied to
+`/workspace/library-files/irodori-voices/`. Whether `/workspace` outlives a replaced VM is not yet known.
