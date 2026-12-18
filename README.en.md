@@ -21,26 +21,26 @@
 <p align="center">
   <a href="https://github.com/nyosegawa/irodori-cpu/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/nyosegawa/irodori-cpu/build.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <a href="https://github.com/nyosegawa/irodori-cpu/releases/latest"><img src="https://img.shields.io/github/v/release/nyosegawa/irodori-cpu?style=flat-square" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Linux-x64%20%C2%B7%20CPU-lightgrey?style=flat-square" alt="Linux x64, CPU">
+  <img src="https://img.shields.io/badge/CPU-Linux%20x64%20%C2%B7%20arm64%20%C2%B7%20macOS-lightgrey?style=flat-square" alt="CPU on Linux x64 and arm64, and macOS">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square" alt="Apache License 2.0"></a>
 </p>
 
-irodori-cpu runs v5-Small and v5-Small-MF of [Irodori-TTS](https://github.com/Aratako/Irodori-TTS), a Japanese speech synthesis model, on computers without a GPU. It speaks in the voice of a recorded person, or in a voice and a way of speaking described in words.
+irodori-cpu runs v5-Small and v5-Small-MF of [Irodori-TTS](https://github.com/Aratako/Irodori-TTS), a Japanese speech synthesis model, and DeNA's two PDD distillations of v5-Small, on computers without a GPU. It speaks in the voice of a recorded person, or in a voice and a way of speaking described in words.
 
-- **Fast on the CPU alone.** On a 4-vCPU AMD EPYC, v5-Small-MF makes 2.9 seconds of speech a second, about 8 times as fast as speech.cpp on the CPU. With `--precision int8` it makes 9.3.
+- **Fast on the CPU alone.** On a 4-vCPU AMD EPYC, v5-Small-MF makes 12 seconds of speech a second. At `--precision f32` it still makes 3.7, about 9.8 times as fast as speech.cpp on the CPU.
 - **One binary.** No Python and no CUDA. A model is fetched the first time it is used.
 - **A stand-in for speech.cpp's worker.** It speaks the JSON Lines of `speech worker`, and shares its model files and voice files.
 - **Checked against the official code.** Every stage, from the text's normalization to the audio, is compared with the official implementation.
 
-One request makes up to 60 s of speech. The skill's `read-aloud.py` reads a long text a sentence at a time into one file. It does not continue preceding speech, and it does not stream.
+One request makes up to 60 s of speech. A longer text is read a sentence at a time, joined with 0.3 s of silence. Given preceding speech and its words, it continues them in the same voice and manner ([worker](docs/worker.md#前の音声の続きを話す), [serve](docs/serve.md#前の音声の続きを話す)).
 
-> This repository is a fork of [nyosegawa/irodori-cpu](https://github.com/nyosegawa/irodori-cpu). Its `pinned` branch stays on release 0.1.7; a newer release is taken in once it has been read.
+> This repository is a fork of [nyosegawa/irodori-cpu](https://github.com/nyosegawa/irodori-cpu). Its `pinned` branch stays on release 0.2.0; a newer release is taken in once it has been read.
 >
 > To an agent: given this repository and asked to read text aloud or make a voice, read [skills/irodori-cpu/SKILL.md](skills/irodori-cpu/SKILL.md) and follow it.
 
 ## Install
 
-On x86-64 Linux (glibc 2.34 or later), this installs 0.1.7 as `~/.local/bin/irodori-cpu`:
+On x86-64 Linux (glibc 2.34 or later), this installs 0.2.0 as `~/.local/bin/irodori-cpu`:
 
 ```sh
 git clone --depth 1 https://github.com/shinshin86/irodori-cpu
@@ -49,7 +49,7 @@ sh irodori-cpu/skills/irodori-cpu/scripts/setup-pinned.sh
 
 The binary comes from upstream's release and is installed only when its SHA-256 is the one the script carries, which was written there after checking the signature of upstream's release (the key's fingerprint is `SHA256:mfIC586dgdUuOLNQMfOnF/NOy8XO02q46goF0rZiaec`). This fork does not use `irodori-cpu update`: to move to another release, change the version and the SHA-256 in the script. To follow the latest release as it comes, use upstream's instructions.
 
-It runs on a CPU without AVX-512 too, several times slower. To build from source, run `cmake -B build && cmake --build build -j` with CMake and a C++17 compiler.
+On ARM it runs on kernels written for each CPU's instructions, fastest on an Apple M4 or later, which has SME2. On an x86 CPU without AVX-512 it runs on kernels written for AVX2: on two cores of a Zen 3, v5-Small-MF made about 2 seconds of speech a second at `int8`. It runs without AVX2 too, about 10 times slower. To build from source, run `cmake -B build && cmake --build build -j` with CMake and a C++17 compiler.
 
 ## Quick start
 
@@ -63,14 +63,17 @@ irodori-cpu voice me.wav me.voice.gguf
 # Speak in that voice; [笑い] is one of v5's tags
 irodori-cpu say irodori-tts-v5-mf --voice me.voice.gguf --text "[笑い]明日の東京は晴れです。" -o out.wav
 
-# Describe the voice and the way of speaking in words (v5-Small only)
+# Describe the voice and the way of speaking in words (v5-Small and PDD)
 irodori-cpu say irodori-tts-v5 --voice none --voice-caption "落ち着いた低い男性の声" \
   --instructions "ゆっくり話す" --text "明日の東京は晴れです。" -o out.wav
+
+# Serve OpenAI's speech API at http://127.0.0.1:8080/v1
+irodori-cpu serve irodori-tts-v5-mf
 ```
 
-From a program, start `irodori-cpu worker`; [docs/worker.md](docs/worker.md) has its protocol.
+[docs/serve.md](docs/serve.md) shows how to use it from OpenAI's clients. To talk to it as to speech.cpp's worker, start `irodori-cpu worker` ([docs/worker.md](docs/worker.md)).
 
-Where the CPU time is capped, as in a container, fewer `--threads` than logical CPUs run faster.
+By default it runs a thread for each physical core, and no more than a cgroup's CPU quota allows. Where the cap cannot be seen, as on Muse, fewer `--threads` run faster.
 
 ## On Muse
 
@@ -90,7 +93,7 @@ You can also ask for these. Start each request with this repository's URL.
 
 Do not imitate another person's voice without their consent.
 
-Muse's VM has 4 vCPUs, but only about 1.5 CPUs of them can be used. On a VM with an AMD EPYC 9D25 it made about 2.9 seconds of speech a second on 20 sentences, about 150 s of speech (0.1.7, v5-Small-MF, `int8`, 2 threads). A VM with another CPU may run about half as fast.
+Muse's VM has 4 vCPUs, but only about 1.5 CPUs of them can be used. On a VM with an AMD EPYC 9D25 it made about 3.4 seconds of speech a second on 20 sentences, about 140 s of speech (0.1.8, v5-Small-MF, `int8`, 2 threads). A VM with another CPU may run about half as fast.
 
 ## Models
 
@@ -98,11 +101,16 @@ Muse's VM has 4 vCPUs, but only about 1.5 CPUs of them can be used. On a VM with
 |---|---|---|---|---|
 | `irodori-tts-v5-mf` | [Aratako/Irodori-TTS-v5-Small-MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF) | 4 | no | 1.65 / 2.73 GB |
 | `irodori-tts-v5` | [Aratako/Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) | 40 (guided) | yes | 1.66 / 2.75 GB |
+| `irodori-tts-v5-pdd4` | [dena-ai/Irodori-TTS-v5-Small-PDD-4step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step) | 4 (fixed) | yes | 1.76 / 2.85 GB |
+| `irodori-tts-v5-pdd2` | [dena-ai/Irodori-TTS-v5-Small-PDD-2step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step) | 2 (fixed) | yes | 1.76 / 2.85 GB |
 
-Both take a reference's voice, `--voice none` (the model chooses the voice), instructions on the way of speaking (`--instructions`) and v5's tags.
+Every model takes a reference's voice, `--voice none` (the model chooses the voice), instructions on the way of speaking (`--instructions`) and v5's tags. The two PDD models are DeNA's distillations of v5-Small into 4 and 2 steps.
 
 - Use the faster v5-Small-MF unless you need more. Use v5-Small to make a voice from a voice caption, or to tune the steps and the guidance.
-- To use a voice made with v5-Small on MF, make a voice file from speech v5-Small made in it.
+- PDD4 runs no faster than MF. It is here for its accuracy when it continues a long text, and for voice captions, not for speed. Asked by speech.cpp to speak a paragraph of 30 sentences, each continuing the speech before it, PDD4 was heard at a CER of 5.61% and MF at 6.89%.
+- PDD2 runs about 1.3 times as fast as MF. It sounds slightly less natural, though, and slurs words when it continues long speech (a CER of 19.9% on the same paragraph). Use it for a short text that should come sooner.
+- The PDD files also hold two distilled, smaller decoders of the codec. `--codec-decoder w768-48k` or `w384-48k` turns the latent into audio faster. `w768-48k` sounds as the original decoder does; `w384-48k` slightly less natural.
+- To use a voice made with v5-Small or PDD on MF, make a voice file from speech made in it.
 - A name alone uses the Q8_0 file; `:f16`, as in `irodori-tts-v5-mf:f16`, uses the F16 one.
 - The model files are kept in speech.cpp's folder, so speech.cpp can share them.
 
@@ -112,7 +120,9 @@ Both take a reference's voice, `--voice none` (the model chooses the voice), ins
 |---|---|
 | `irodori-cpu say MODEL --text TEXT -o OUT.wav` | speaks a text into a WAVE file |
 | `irodori-cpu worker MODEL` | answers JSON Lines on stdin (as speech.cpp's `speech worker` does) |
+| `irodori-cpu serve MODEL [MODEL]` | serves OpenAI's speech API (`/v1/audio/speech`) over HTTP |
 | `irodori-cpu voice REF.wav... OUT.voice.gguf` | makes a voice file from reference recordings |
+| `irodori-cpu options MODEL [--json]` | lists the options a model takes, with their types, ranges and defaults |
 | `irodori-cpu pull NAME[:TYPE]...` | fetches models and prints their paths |
 | `irodori-cpu update [--check]` | updates to the latest release once its signature holds; `--check` only says whether one is out |
 
@@ -120,18 +130,27 @@ Both take a reference's voice, `--voice none` (the model chooses the voice), ins
 
 ## Accuracy and speed
 
-`--precision` chooses the precision of the DiT's and the codec's matrix products. `f32`, the default, gives the speech closest to the official implementation. `bf16` and `int8` are faster, and give what sounds like another take of the same sentence, as easy to make out. `bf16` needs AVX512_BF16 and `int8` needs AVX512_VNNI.
+`--precision` chooses the precision of the DiT's and the codec's matrix products. `int8`, the default, is the fastest and takes the least memory. `f32` gives the speech closest to the official implementation. Against `f32`, `int8` and `bf16` sound like another take of the same sentence, as easy to make out. On x86 every precision runs with AVX-512F/BW/VL or AVX2. `int8` runs several times faster on a CPU with AVX512_VNNI, and on a Xeon with AMX under Linux, `int8` and `bf16` multiply on AMX. With AVX2, `int8` runs about 1.3 times as fast as `f32`, and `bf16` no faster than `f32`. On ARM, `int8` runs faster with dotprod or i8mm.
 
-Measured on a GCP c4d-highcpu-4 (AMD EPYC 9B45, 4 vCPU) with 20 sentences, about 150 s of speech (2026-12-15). Speed is given as seconds of speech made a second (RTFx).
+Measured on a GCP c4d-highcpu-4 (AMD EPYC 9B45, 4 vCPU) with 20 sentences, about 150 s of speech (2026-12-17). Speed is given as seconds of speech made a second (RTFx).
 
 | | `f32` | `bf16` | `int8` |
 |---|---|---|---|
-| v5-Small-MF, 4 steps, 4 threads | 2.86 | 5.32 | 9.34 |
-| v5-Small, 40 steps, 4 threads | 0.397 | 0.723 | 1.32 |
-| v5-Small, 16 steps, 4 threads | 0.871 | 1.60 | 2.88 |
-| v5-Small-MF, capped at 1.5 CPUs, 2 threads | 2.13 | 3.94 | 6.41 |
-| CER heard by qwen3-asr-1.7b, MF / v5-Small | 1.66% / 1.00% | 1.66% / 1.00% | 1.33% / 1.00% |
-| Peak memory, MF | 2.0 GiB | 2.0 GiB | 1.4 GiB |
+| v5-Small-MF, 4 steps, 4 threads | 3.65 | 6.68 | 11.9 |
+| v5-Small, 40 steps, 4 threads | 0.412 | 0.756 | 1.35 |
+| v5-Small, 16 steps, 4 threads | 0.941 | 1.72 | 3.08 |
+| v5-Small-MF, capped at 1.5 CPUs, 2 threads | 2.71 | 4.85 | 8.43 |
+| CER heard by qwen3-asr-1.7b, MF / v5-Small | 1.74% / 1.00% | 1.91% / 1.00% | 1.16% / 0.91% |
+| Peak memory, MF | 1.7 GiB | 1.6 GiB | 0.9 GiB |
+
+The PDD models and the distilled decoders were measured on the same VM at `int8` too. v5-Small-MF's numbers are the `int8` column above.
+
+| `int8` | 4 threads | Capped at 1.5 CPUs, 2 threads | CER |
+|---|---|---|---|
+| PDD4 | 11.9 | 8.44 | 1.91% |
+| PDD4, `--codec-decoder w768-48k` | 17.8 | 12.9 | 2.07% |
+| PDD4, `--codec-decoder w384-48k` | 20.8 | 15.1 | 1.99% |
+| PDD2 | 15.2 | 10.7 | 1.41% |
 
 speech.cpp's worker on the same CPU made 0.374 with v5-Small-MF and 0.094 with v5-Small at 40 steps. [docs/accuracy.md](docs/accuracy.md) has the checks against the official implementation (in Japanese).
 
@@ -139,13 +158,14 @@ speech.cpp's worker on the same CPU made 0.374 with v5-Small-MF and 0.094 with v
 
 - [docs/options.md](docs/options.md): the commands' and the requests' options, and how to choose a precision
 - [docs/worker.md](docs/worker.md): the worker's protocol
+- [docs/serve.md](docs/serve.md): using it as OpenAI's speech API
 - [docs/accuracy.md](docs/accuracy.md): the checks against the official implementation, and how speed is measured
-- [AGENTS.md](AGENTS.md): the design and the measurements, for developers
+- [AGENTS.md](AGENTS.md): the design and the working rules, for developers
 
 ## License
 
 irodori-cpu's code is under the Apache License 2.0 ([LICENSE](LICENSE)).
 
-The model files are the conversions [speech.cpp](https://github.com/nyosegawa/speech.cpp) put on Hugging Face. Each holds Aratako's [Irodori-TTS v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) or [v5-Small-MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF), the codec [Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim) and the text encoders. All are under the MIT License.
+The model files are the conversions [speech.cpp](https://github.com/nyosegawa/speech.cpp) put on Hugging Face. Each holds Aratako's [Irodori-TTS v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) or [v5-Small-MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF), or DeNA's [4-step PDD model](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step) or [2-step one](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step), with the codec [Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim) and the text encoders. The PDD files also hold DeNA's distilled [decoders](https://huggingface.co/dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder) of the codec. All are under the MIT License.
 
 Irodori-TTS comes with ethical restrictions. Imitating a person's voice without their consent and making speech to mislead are forbidden. Read the model cards before use.

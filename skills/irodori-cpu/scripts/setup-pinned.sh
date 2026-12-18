@@ -8,9 +8,9 @@
 
 set -eu
 
-version=0.1.7
-archive_sha256=edf5b7e482b5418febef9d350380153f8a1b48ac2f6c01405d2634bde5868169
-binary_sha256=f1a35ccdb3b8da1c2c3996bb56e362d2786b0877aeb9c08b8ebf6ab9c0b1d094
+version=0.2.0
+archive_sha256=8aed51f6419d0510b4c0e318039138c20f334a30371776168053483a963a049b
+binary_sha256=a0a1bc86c0959478ac7f6143552b31147af793b5a1ed1244969da95e91ea68e2
 
 root=$HOME/.local/share/irodori-cpu
 bin=$HOME/.local/bin
